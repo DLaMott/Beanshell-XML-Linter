@@ -7,6 +7,8 @@ COPY src ./src
 RUN mvn -B -q package
 
 FROM eclipse-temurin:17-jre-alpine
+RUN apk add --no-cache git
+# ^ needed for --changed-since, which shells out to `git diff`
 COPY --from=build /build/target/beanshell-xml-linter.jar /opt/beanshell-xml-linter.jar
 WORKDIR /workspace
 ENTRYPOINT ["java", "-jar", "/opt/beanshell-xml-linter.jar"]

@@ -33,7 +33,7 @@ public final class FileDiscovery {
         return Stream.of(target);
     }
 
-    private static boolean isXmlFile(Path path) {
+    static boolean isXmlFile(Path path) {
         if (!Files.isRegularFile(path)) {
             return false;
         }

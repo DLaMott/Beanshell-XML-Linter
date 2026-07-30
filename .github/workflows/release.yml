@@ -1,0 +1,43 @@
+# Publishes the linter's shaded jar as a GitHub Release asset whenever a
+# vX.Y.Z tag is pushed. This is the one canonical, platform-agnostic
+# distribution for consumers: any CI (GitHub Actions, GitLab CI, Jenkins,
+# whatever) can `curl` the asset URL and run it with a plain JRE - no Docker
+# image is published anywhere, so there's no container registry to reach or
+# authenticate against.
+#
+# To cut a release: git tag v1.0.0 && git push origin v1.0.0
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*.*.*"
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+          cache: maven
+
+      - name: Run test suite
+        run: mvn -B test
+
+      - name: Build linter
+        run: mvn -B -q package
+
+      - name: Publish GitHub Release with jar asset
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "${{ github.ref_name }}" \
+            target/beanshell-xml-linter.jar \
+            --title "${{ github.ref_name }}" \
+            --generate-notes

@@ -1,18 +1,28 @@
 # This repo's own GitLab CI: builds+tests the linter, then a self-check
 # smoke test against examples/ (see the comment on that job below).
 #
-# For a CONSUMING repo that wants to lint its own SailPoint IIQ XML with this
-# tool, the "lint" job here is the one to copy: it uses `image:` to run a
-# pre-built linter image directly, which is the idiomatic GitLab fit (no
-# build-from-source step needed). Point the script's path argument at your
-# own rules directory instead of examples/.
+# This project lives on GitHub, and ships GitHub Releases (a jar attached to
+# each version tag - see .github/workflows/release.yml) as the one canonical,
+# platform-agnostic distribution: any CI, GitHub Actions or GitLab or
+# otherwise, can `curl` that asset and run it with a plain JRE. No Docker
+# image is published anywhere, so there's no container registry to reach or
+# authenticate against - only outbound HTTPS to github.com is needed, and if
+# even that's blocked, build from source instead (see .github/workflows/lint.yml's
+# "Run test suite" + "Build linter" steps for that recipe; it only needs
+# Maven Central + Docker Hub, no GitHub access at all).
 #
-# Gotcha: this Dockerfile sets an ENTRYPOINT (`java -jar ...`), and GitLab's
-# `script:` normally runs through the image's entrypoint too - if you keep the
-# default entrypoint you can just pass the path as the whole script line (as
-# below); if you ever need to run other shell commands in the same job,
-# override with `entrypoint: [""]` and call `java -jar /opt/beanshell-xml-linter.jar ...`
-# explicitly instead.
+# For a CONSUMING repo that wants to lint its own SailPoint IIQ XML with this
+# tool, the "lint" job here is the one to copy: point LINTER_VERSION at a
+# released tag from this repo (https://github.com/DLaMott/Beanshell-XML-Linter/releases)
+# and the script's path argument(s) at your own rule directories instead of
+# examples/ - it takes more than one (e.g. `Config/ _certs/ _config/`), each
+# searched recursively, so list every directory that actually holds rule
+# exports. Don't just point it at the repo root: it treats every *.xml file
+# it finds as fair game, so an unrelated malformed XML file anywhere else in
+# the repo would fail the build too - see the README's "Pointing it at your
+# rules" section. Swap the last script line for the --changed-since variant
+# (also below, commented out) to lint only files that changed in a merge
+# request instead of the whole directory every time.
 
 stages:
   - test
@@ -26,12 +36,23 @@ test:
 
 lint:
   stage: lint
-  image:
-    name: beanshell-xml-linter:latest # build/push this from the repo's Dockerfile
-    entrypoint: [""]
+  image: eclipse-temurin:17-jre-alpine
+  variables:
+    LINTER_VERSION: v1.0.0 # pin to a tag from https://github.com/DLaMott/Beanshell-XML-Linter/releases
+  before_script:
+    - apk add --no-cache curl git
+    - curl -sSLf -o beanshell-xml-linter.jar
+      "https://github.com/DLaMott/Beanshell-XML-Linter/releases/download/${LINTER_VERSION}/beanshell-xml-linter.jar"
   script:
-    - java -jar /opt/beanshell-xml-linter.jar examples/
-  # ^ Adapt "examples/" to your repo's actual IIQ rule directory. This job
-  # intentionally fails on this repo's own examples/ (it contains known-bad
-  # fixtures) - that's the expected/desired CI gate behavior for a consuming
-  # repo. Add --fail-on-warning to also fail on style findings.
+    - java -jar beanshell-xml-linter.jar examples/
+    # ^ Adapt "examples/" to your repo's actual IIQ rule directory/directories
+    # (space-separated for more than one). This job intentionally fails on
+    # this repo's own examples/ (it contains known-bad fixtures) - that's the
+    # expected/desired CI gate behavior for a consuming repo. Add
+    # --fail-on-warning to also fail on style findings.
+    #
+    # To lint only what changed in a merge request instead of the whole
+    # directory (needs `git fetch` of the target branch first, and `git` is
+    # already installed above):
+    # - git fetch origin "$CI_MERGE_REQUEST_TARGET_BRANCH_NAME" --depth=50
+    # - java -jar beanshell-xml-linter.jar --changed-since "origin/${CI_MERGE_REQUEST_TARGET_BRANCH_NAME}" examples/

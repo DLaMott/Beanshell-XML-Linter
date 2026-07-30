@@ -5,9 +5,16 @@
 #
 # For a CONSUMING repo that wants to lint its own SailPoint IIQ XML with this
 # tool in CI, copy the "Build linter" + "Run linter" steps below (Option A),
-# or Option B if you'd rather pull a pre-built image than build from source,
-# and point the path argument at your own rules directory instead of
-# examples/.
+# or Option B if you'd rather download the released jar than build from
+# source, and point the path argument(s) at your own rule directories instead
+# of examples/ - it takes more than one (e.g. `Config/ _certs/ _config/`),
+# each searched recursively, so list every directory that actually holds rule
+# exports. Don't just point it at the repo root: it treats every *.xml file
+# it finds as fair game, so an unrelated malformed XML file anywhere else in
+# the repo would fail the build too - see the README's "Pointing it at your
+# rules" section. Add --changed-since <ref> to either option to lint only
+# files that changed since <ref> instead of the whole directory every run -
+# see --help for details.
 name: Lint BeanShell XML
 
 on:
@@ -37,9 +44,10 @@ jobs:
         id: run_linter
         run: java -jar target/beanshell-xml-linter.jar examples/
         # ^ In a consuming repo, adapt "examples/" to your actual IIQ rule
-        # directory, and stop here - the step failing (non-zero exit) IS the
-        # CI gate you want. Add --fail-on-warning to also fail on style
-        # findings, not just syntax/XML errors.
+        # directory/directories (space-separated for more than one), and stop
+        # here - the step failing (non-zero exit) IS the CI gate you want.
+        # Add --fail-on-warning to also fail on style findings, not just
+        # syntax/XML errors.
         continue-on-error: true
 
       - name: Verify self-check exit code matches known fixtures
@@ -51,8 +59,12 @@ jobs:
           fi
           echo "OK: linter correctly flagged the known-bad fixtures in examples/"
 
-      # --- Option B: use a pre-built image instead of Option A above ---
-      # - name: Run linter (container image)
+      # --- Option B: download the released jar instead of building from source ---
+      # (skip the "Run test suite" and "Build linter" steps above if using this)
+      # - name: Download linter
       #   run: |
-      #     docker run --rm -v "${{ github.workspace }}:/workspace" \
-      #       ghcr.io/your-org/beanshell-xml-linter:latest /workspace/examples
+      #     curl -sSLf -o beanshell-xml-linter.jar \
+      #       https://github.com/DLaMott/Beanshell-XML-Linter/releases/download/v1.0.0/beanshell-xml-linter.jar
+      #     # ^ pin to a real tag from https://github.com/DLaMott/Beanshell-XML-Linter/releases
+      # - name: Run linter
+      #   run: java -jar beanshell-xml-linter.jar examples/

@@ -1,5 +1,6 @@
 package com.beanshellxmllinter;
 
+import com.beanshellxmllinter.discovery.ChangedFileDiscovery;
 import com.beanshellxmllinter.discovery.FileDiscovery;
 import com.beanshellxmllinter.extract.ExtractionResult;
 import com.beanshellxmllinter.extract.SourceBlock;
@@ -28,7 +29,18 @@ public final class LintRunner {
     private final BeanshellSyntaxChecker syntaxChecker = new BeanshellSyntaxChecker();
 
     public LintResult run(List<Path> targets, Set<String> disabledRuleIds) {
-        List<Path> files = FileDiscovery.discover(targets);
+        return run(targets, disabledRuleIds, null);
+    }
+
+    /**
+     * @param changedSinceRef if non-null, lints only *.xml files that differ from this git ref
+     *                        (scoped to {@code targets}) instead of every *.xml file under
+     *                        {@code targets} - see {@link ChangedFileDiscovery}.
+     */
+    public LintResult run(List<Path> targets, Set<String> disabledRuleIds, String changedSinceRef) {
+        List<Path> files = changedSinceRef == null
+                ? FileDiscovery.discover(targets)
+                : ChangedFileDiscovery.discoverChanged(changedSinceRef, targets);
         List<LintRule> activeRules = RuleRegistry.activeRules(disabledRuleIds);
 
         List<Finding> findings = new ArrayList<>();

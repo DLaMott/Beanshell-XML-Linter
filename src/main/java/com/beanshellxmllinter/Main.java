@@ -2,6 +2,7 @@ package com.beanshellxmllinter;
 
 import com.beanshellxmllinter.cli.ArgParser;
 import com.beanshellxmllinter.cli.CliArgs;
+import com.beanshellxmllinter.discovery.ChangedFileDiscovery;
 import com.beanshellxmllinter.report.ConsoleReporter;
 
 public final class Main {
@@ -24,7 +25,14 @@ public final class Main {
             return;
         }
 
-        LintRunner.LintResult result = new LintRunner().run(cliArgs.targets(), cliArgs.disabledRuleIds());
+        LintRunner.LintResult result;
+        try {
+            result = new LintRunner().run(cliArgs.targets(), cliArgs.disabledRuleIds(), cliArgs.changedSinceRef());
+        } catch (ChangedFileDiscovery.GitDiffException e) {
+            System.err.println(e.getMessage());
+            System.exit(2);
+            return;
+        }
         int exitCode = new ConsoleReporter(System.out)
                 .report(result.findings(), result.filesScanned(), cliArgs.failOnWarning());
         System.exit(exitCode);

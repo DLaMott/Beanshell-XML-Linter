@@ -11,27 +11,44 @@ Known limitation: the vendored BeanShell parser (2.1.1, the newest version with 
 
 ## Usage
 
-Build and run:
+Get a jar - either build it, or grab one already built from [Releases](https://github.com/DLaMott/Beanshell-XML-Linter/releases):
 
 ```sh
-mvn -B package
-java -jar target/beanshell-xml-linter.jar path/to/rules/ # file or directory, searched recursively for *.xml
-java -jar target/beanshell-xml-linter.jar path/to/rules/ --fail-on-warning
-java -jar target/beanshell-xml-linter.jar path/to/rules/ --disable empty-catch-block --disable todo-fixme-comment
+mvn -B package # produces target/beanshell-xml-linter.jar
+# or:
+curl -sSLf -o beanshell-xml-linter.jar \
+  https://github.com/DLaMott/Beanshell-XML-Linter/releases/download/v1.0.0/beanshell-xml-linter.jar
 ```
+
+Run it:
+
+```sh
+java -jar beanshell-xml-linter.jar path/to/rules/ # file or directory, searched recursively for *.xml
+java -jar beanshell-xml-linter.jar path/to/rules/ --fail-on-warning
+java -jar beanshell-xml-linter.jar path/to/rules/ --disable empty-catch-block --disable todo-fixme-comment
+java -jar beanshell-xml-linter.jar path/to/rules/ --changed-since origin/main # only *.xml files that differ from origin/main
+```
+
+### Pointing it at your rules
+
+`<path>` accepts more than one argument, and each one is searched recursively to any depth - `java -jar beanshell-xml-linter.jar Config/ _certs/ _config/` scans all three trees (and however deeply nested each one's rules are) in a single run, deduplicated if they overlap.
+
+Given that, it's tempting to just point it at the repo root and let recursion find everything. Don't - **list your actual rule directories instead.** The linter treats every `*.xml` file it finds as fair game, not just SailPoint rule exports, and a file that isn't well-formed XML at all is always an `ERROR` regardless of whether it has anything to do with BeanShell rules. Point it at a whole repo and an unrelated malformed XML file anywhere in it - a stray build config, a fixture in some other tool's test suite, anything - will fail your lint gate with a confusing error about a file you never meant to lint. Scoping to the directories that actually hold rule exports avoids that entirely; the only reason to widen it is if the repo is dedicated solely to IIQ export content, in which case the root is safe by construction.
+
+`--changed-since <ref>` shells out to `git diff --name-only` scoped to the given path(s) the same way, so it needs `git` on `PATH` and needs to be run from inside (or with paths scoped to) a git working tree - the normal case for a CI job. Use it to lint only what changed in a merge/pull request instead of re-scanning every rule directory every run. Under Docker specifically, a bind-mounted repo is usually owned by a different UID than the container's, and git refuses to touch it ("detected dubious ownership") until you tell it the mount is trusted: run `git config --global --add safe.directory /workspace` (or wherever it's mounted) inside the container before invoking the jar.
 
 Output is plain text to stdout, one line per finding:
 
 ```
-examples/example copy 2.xml:74: [WARNING] [empty-catch-block] Empty catch block silently swallows exceptions
-examples/example copy 3.xml:1: [ERROR] [xml-not-well-formed] Content is not allowed in prolog.
+examples/example6.xml:74: [WARNING] [empty-catch-block] Empty catch block silently swallows exceptions
+examples/known-bad-not-well-formed.xml:1: [ERROR] [xml-not-well-formed] Content is not allowed in prolog.
 
-1 error(s), 4 warning(s) across 6 file(s) scanned
+2 error(s), 4 warning(s) across 7 file(s) scanned
 ```
 
-Exit code is non-zero if any `ERROR`-severity finding exists (syntax errors, XML parse failures), or if any `WARNING` exists and `--fail-on-warning` was passed.
+Exit code is non-zero if any `ERROR`-severity finding exists (syntax errors, XML parse failures), or if any `WARNING` exists and `--fail-on-warning` was passed. A `--changed-since` ref that git can't resolve (or a missing `git` binary) also exits non-zero (2), same as any other usage error.
 
-Or via Docker:
+Or via Docker (built locally - no image is published to a registry; see the CI section below for why):
 
 ```sh
 docker build -t beanshell-xml-linter .
@@ -40,7 +57,7 @@ docker run --rm -v "$(pwd)/examples:/workspace" beanshell-xml-linter /workspace
 
 ### CI
 
-See [`.github/workflows/lint.yml`](.github/workflows/lint.yml) and [`.gitlab-ci.yml`](.gitlab-ci.yml) for ready-to-adapt pipeline configs (build-from-source and pre-built-image options for both).
+See [`.github/workflows/lint.yml`](.github/workflows/lint.yml) and [`.gitlab-ci.yml`](.gitlab-ci.yml) for ready-to-adapt pipeline configs. Both show two options: build from source with Maven, or download the jar from [GitHub Releases](https://github.com/DLaMott/Beanshell-XML-Linter/releases) (published by [`.github/workflows/release.yml`](.github/workflows/release.yml) on every `vX.Y.Z` tag) and run it with a plain JRE - the latter is the one to reach for if your CI can't pull from a container registry, since it's a single HTTPS file download.
 
 ## Running the test suite
 

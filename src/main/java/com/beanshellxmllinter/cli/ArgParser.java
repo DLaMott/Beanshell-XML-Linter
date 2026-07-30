@@ -22,6 +22,7 @@ public final class ArgParser {
         Set<String> disabled = new LinkedHashSet<>();
         boolean failOnWarning = false;
         boolean help = false;
+        String changedSinceRef = null;
 
         int i = 0;
         while (i < args.length) {
@@ -36,6 +37,13 @@ public final class ArgParser {
                         throw new ArgParseException("--disable requires a rule id argument");
                     }
                     disabled.add(args[i + 1]);
+                    i += 2;
+                }
+                case "--changed-since" -> {
+                    if (i + 1 >= args.length) {
+                        throw new ArgParseException("--changed-since requires a git ref argument");
+                    }
+                    changedSinceRef = args[i + 1];
                     i += 2;
                 }
                 case "--help", "-h" -> {
@@ -56,7 +64,7 @@ public final class ArgParser {
             throw new ArgParseException("No file or directory paths given");
         }
 
-        return new CliArgs(targets, failOnWarning, disabled, help);
+        return new CliArgs(targets, failOnWarning, disabled, help, changedSinceRef);
     }
 
     public static String usage() {
@@ -66,13 +74,18 @@ public final class ArgParser {
                 Lints BeanShell source embedded in <Source> elements of SailPoint IIQ XML files.
 
                 Arguments:
-                  <path>              One or more XML files or directories (searched recursively).
+                  <path>                 One or more XML files or directories (searched recursively).
 
                 Options:
-                  --fail-on-warning   Exit non-zero if any WARNING-severity finding is present
-                                      (syntax/XML errors always exit non-zero regardless of this flag).
-                  --disable <ruleId>  Disable a lint rule by id. Repeatable.
-                  --help, -h          Show this message.
+                  --fail-on-warning      Exit non-zero if any WARNING-severity finding is present
+                                         (syntax/XML errors always exit non-zero regardless of this flag).
+                  --disable <ruleId>     Disable a lint rule by id. Repeatable.
+                  --changed-since <ref>  Only lint *.xml files that differ from <ref> (via
+                                         `git diff --name-only`, scoped to the given <path>
+                                         arguments) instead of every *.xml file under <path>.
+                                         Requires git on PATH and <path> to be inside a git
+                                         working tree.
+                  --help, -h             Show this message.
                 """;
     }
 }
