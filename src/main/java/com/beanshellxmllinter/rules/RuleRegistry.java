@@ -12,7 +12,22 @@ public final class RuleRegistry {
             new SystemExitRule(),
             new BroadCatchRule(),
             new HardcodedSecretRule(),
-            new TodoFixmeRule()
+            new TodoFixmeRule(),
+            new PrintStackTraceRule(),
+            new WeakCryptoAlgorithmRule(),
+            new InsecureRandomRule(),
+            new InsecureDeserializationRule(),
+            new DisabledTlsVerificationRule(),
+            new CommandInjectionRiskRule(),
+            new XxeRiskRule(),
+            new SensitiveDataLoggingRule(),
+            new WildcardImportRule(),
+            new UnusedImportRule(),
+            new SqlInjectionRiskRule(),
+            new LdapInjectionRiskRule(),
+            new PathTraversalRiskRule(),
+            new SsrfRiskRule(),
+            new UnsafeReflectionRule()
     );
 
     private RuleRegistry() {

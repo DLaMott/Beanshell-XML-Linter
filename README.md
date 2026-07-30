@@ -5,7 +5,10 @@ Sailpoint IIQ devs need a good way to lint BeanShell embedded in XML config file
 ## What it checks
 
 - **Syntax** - every `<Source>` block is parsed with the actual BeanShell parser (not a reimplemented grammar), so acceptance matches what BeanShell itself would accept.
-- **A small starter set of style/anti-pattern rules** - empty catch blocks, overly broad `catch (Exception|Throwable)`, `System.exit(...)` calls, apparent hardcoded credentials, and leftover `TODO`/`FIXME` comments.
+- **Style/anti-pattern rules** - empty catch blocks, overly broad `catch (Exception|Throwable)`, `System.exit(...)` calls, apparent hardcoded credentials, leftover `TODO`/`FIXME` comments, bare `printStackTrace()` calls, and (per the Google Java Style Guide) wildcard imports and unused imports.
+- **Common Java/BeanShell security anti-patterns**, each mapped to the CWE category it's an instance of - weak crypto algorithms (`MD5`, `DES`, bare `AES`; CWE-327), `java.util.Random` where `SecureRandom` belongs (CWE-330), unguarded Java deserialization (CWE-502), disabled TLS certificate/hostname verification (CWE-295), OS command execution (CWE-78), XML parsing without disabling external entities/XXE (CWE-611), logging calls that appear to include a sensitive value (CWE-532), SQL/LDAP queries built via string concatenation (CWE-89/CWE-90), file paths built via string concatenation (CWE-22), URLs constructed from a variable rather than a fixed literal (CWE-918), and non-constant arguments to `Class.forName(...)` (CWE-470).
+
+All rules - style and security alike - are regex-over-masked-text pattern matches, not dataflow/taint analysis: they flag "this risky construct is present," not "this is provably exploitable from untrusted input." That's a deliberate scope choice (see [Adding a new rule](#adding-a-new-rule) below) - the same category of tool as Semgrep or gosec, not a SonarQube-style symbol-resolving analyzer. Relatedly: this catches the *code patterns* behind common CVE classes (SQL injection, XXE, insecure deserialization, etc.), not CVEs themselves - a CVE is a specific vulnerable version of a specific dependency, which requires knowing what's on the classpath at runtime, something a source-only linter has no visibility into. That's what a Software Composition Analysis tool (Dependabot, Snyk, OWASP Dependency-Check) is for; this project doesn't try to replace one. Treat findings as things to audit, not proven vulnerabilities; `--disable <ruleId>` is there for whichever ones are too noisy for a given codebase - `unused-import` in particular is expected to be noisy on real-world IIQ exports, which commonly accumulate copy-paste leftovers.
 
 Known limitation: the vendored BeanShell parser (2.1.1, the newest version with an official pre-built release - see the `bsh.version` property comment in `pom.xml` for the full story) cannot parse the diamond operator (`new ArrayList<>()`), nested generics (`Map<String, List<String>>`), or try-with-resources. Real IIQ rules using those constructs will currently produce a `bsh-syntax-error` false positive. This is a real gap in the wider BeanShell ecosystem, not something this project papered over - see `GrammarCoverageTest` for exactly what's covered.
 
@@ -65,7 +68,7 @@ See [`.github/workflows/lint.yml`](.github/workflows/lint.yml) and [`.gitlab-ci.
 mvn -B test
 ```
 
-## Adding a new style/anti-pattern rule
+## Adding a new rule
 
 Rules live in `src/main/java/com/beanshellxmllinter/rules/` and implement the `LintRule` interface:
 
@@ -80,7 +83,7 @@ public interface LintRule {
 - `block` is the extracted `<Source>` block: `block.content()` is the raw BeanShell text, `block.filePath()` and `block.startLine()` are needed for mapping a match back to a real file/line.
 - `masked` is `block.content()` with comment and string-literal *contents* blanked out (same length, same newlines, so line numbers still line up) - computed once per block and shared across all rules, so match against `masked.masked()` instead of `block.content()` unless your rule specifically needs to see inside strings/comments (see `HardcodedSecretRule`, which needs the string value, and `TodoFixmeRule`, which needs comment text via `masked.commentSpans()`).
 
-The existing rules are all regex-over-masked-text, which is enough for anything expressible as a token/phrase pattern. A minimal example - flagging bare `printStackTrace()` calls:
+The existing rules are all regex-over-masked-text, which is enough for anything expressible as a token/phrase pattern. `PrintStackTraceRule` - flagging bare `printStackTrace()` calls - is about as minimal as a rule gets, and it's a real shipped rule (`print-stack-trace`), not a hypothetical:
 
 ```java
 package com.beanshellxmllinter.rules;
@@ -126,11 +129,11 @@ public final class PrintStackTraceRule implements LintRule {
 }
 ```
 
-Then register it in `RuleRegistry.BUILTIN_RULES` (`src/main/java/com/beanshellxmllinter/rules/RuleRegistry.java`) so it's picked up by default and disableable via `--disable print-stack-trace`.
+A new rule of your own needs the same last step: register it in `RuleRegistry.BUILTIN_RULES` (`src/main/java/com/beanshellxmllinter/rules/RuleRegistry.java`) so it's picked up by default and disableable via `--disable <your-rule-id>`.
 
 A few conventions to follow, based on the existing rules:
 
 - **Rule ids are kebab-case and stable** - they're a public interface (`--disable <id>`), so don't rename one without good reason.
 - **Default severity is `WARNING`** for style/anti-pattern rules; only the syntax/XML checks (`bsh-syntax-error`, `bsh-lexical-error`, `bsh-internal-error`, `xml-not-well-formed`) use `ERROR`, since those always fail the build regardless of `--fail-on-warning` and everything else shouldn't.
 - **Match against `masked.masked()`**, not `block.content()`, unless you have a specific reason not to (see above) - otherwise your pattern will false-positive on the same text appearing inside a string literal or comment.
-- **Test against real fixtures where possible.** `src/test/resources/examples/` has real (and one synthetic) SailPoint XML files; `EndToEndLintTest` is the place to add an assertion that your rule fires on real code, not just a hand-crafted snippet.
+- **Test against real fixtures where possible.** `src/test/resources/examples/` has real (and one synthetic) SailPoint XML files; `EndToEndLintTest` is the place to add an assertion that your rule fires on real code, not just a hand-crafted snippet. For constructs that don't happen to appear in those fixtures (most of the security rules, for instance), a direct unit test against the rule is fine - see `src/test/java/com/beanshellxmllinter/rules/*RuleTest.java` for the pattern: build a `SourceBlock` from a small hand-written snippet, run it through `CommentAndStringMasker.mask(...)`, and call `rule.check(block, masked)` directly, with at least one case that should fire and one that shouldn't.
