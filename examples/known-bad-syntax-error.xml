@@ -1,0 +1,21 @@
+<?xml version='1.0' encoding='UTF-8'?>
+<!DOCTYPE Rule PUBLIC "sailpoint.dtd" "sailpoint.dtd">
+<Rule created="1" id="known-bad-syntax-error" language="beanshell" name="Known Bad Syntax Error Fixture" type="FieldValue">
+    <Description>
+        Not a real IIQ export - a small synthetic fixture deliberately containing
+        an unambiguous BeanShell syntax error. This file (along with
+        known-bad-not-well-formed.xml) is what CI's self-check step against
+        examples/ expects to find, so the linter's own smoke test proves it
+        actually catches bad input instead of just running to completion.
+    </Description>
+    <Signature returnType="String"/>
+    <Source>
+    import sailpoint.object.*;
+
+    String x = "value";
+    if (x == ) {
+        return x;
+    }
+    return null;
+    </Source>
+</Rule>

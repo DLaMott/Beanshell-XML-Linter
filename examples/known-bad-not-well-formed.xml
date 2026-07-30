@@ -1,0 +1,5 @@
+This is not XML at all - it's a synthetic fixture deliberately left
+not-well-formed (no prolog, no root element, unescaped raw text) so that
+CI's self-check step against examples/ has a not-well-formed file to catch,
+alongside known-bad-syntax-error.xml. See the comment at the top of
+.github/workflows/lint.yml and .gitlab-ci.yml for how these are used.
