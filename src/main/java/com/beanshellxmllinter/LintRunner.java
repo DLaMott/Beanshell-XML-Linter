@@ -1,0 +1,61 @@
+package com.beanshellxmllinter;
+
+import com.beanshellxmllinter.discovery.FileDiscovery;
+import com.beanshellxmllinter.extract.ExtractionResult;
+import com.beanshellxmllinter.extract.SourceBlock;
+import com.beanshellxmllinter.extract.SourceExtractor;
+import com.beanshellxmllinter.model.Finding;
+import com.beanshellxmllinter.model.Severity;
+import com.beanshellxmllinter.rules.LintRule;
+import com.beanshellxmllinter.rules.RuleRegistry;
+import com.beanshellxmllinter.syntax.BeanshellSyntaxChecker;
+import com.beanshellxmllinter.tokenize.CommentAndStringMasker;
+import com.beanshellxmllinter.tokenize.CommentAndStringMasker.MaskResult;
+
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Set;
+
+/** Wires extraction, syntax checking, and lint rules together. Testable independently of the CLI/System.exit. */
+public final class LintRunner {
+
+    public record LintResult(List<Finding> findings, Set<String> filesScanned) {
+    }
+
+    private final SourceExtractor extractor = new SourceExtractor();
+    private final BeanshellSyntaxChecker syntaxChecker = new BeanshellSyntaxChecker();
+
+    public LintResult run(List<Path> targets, Set<String> disabledRuleIds) {
+        List<Path> files = FileDiscovery.discover(targets);
+        List<LintRule> activeRules = RuleRegistry.activeRules(disabledRuleIds);
+
+        List<Finding> findings = new ArrayList<>();
+        Set<String> filesScanned = new LinkedHashSet<>();
+
+        for (Path file : files) {
+            String filePath = file.toString();
+            filesScanned.add(filePath);
+
+            ExtractionResult result = extractor.extract(file);
+            if (result instanceof ExtractionResult.NotWellFormed nwf) {
+                findings.add(new Finding(
+                        filePath, Math.max(nwf.line(), 0), Severity.ERROR, "xml-not-well-formed", nwf.message()));
+            } else if (result instanceof ExtractionResult.Blocks blocks) {
+                for (String warning : blocks.warnings()) {
+                    findings.add(new Finding(filePath, 0, Severity.WARNING, "xml-nested-source", warning));
+                }
+                for (SourceBlock block : blocks.blocks()) {
+                    findings.addAll(syntaxChecker.check(block));
+                    MaskResult masked = CommentAndStringMasker.mask(block.content());
+                    for (LintRule rule : activeRules) {
+                        findings.addAll(rule.check(block, masked));
+                    }
+                }
+            }
+        }
+
+        return new LintResult(findings, filesScanned);
+    }
+}

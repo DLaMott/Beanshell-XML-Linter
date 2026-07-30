@@ -1,0 +1,55 @@
+<?xml version='1.0' encoding='UTF-8'?>
+<!DOCTYPE Rule PUBLIC "sailpoint.dtd" "sailpoint.dtd">
+<Rule created="" id="" language="beanshell" modified=""
+      name="Set Account DN" type="FieldValue">
+    <Signature returnType="String"/>
+    <Source>
+
+    import sailpoint.object.*;
+
+    String idtyType = identity.getType();
+    String acctID = null;
+    String acctDN = null;
+    if(idtyType !=null){
+        switch(idtyType ){
+            case"partner":
+                acctID =identity.getStringAttribute("itauloginebusiness");
+                if(acctID !=null){
+                    acctDN ="uid="+acctID +",cn=users,dc=rc,dc=itau";
+                }
+            return acctDN;
+            break;
+            case"service":
+                String identityName = identity.getName();
+                String applicationName = "ISDS";
+                String nativeIdentity;
+                int charSize = identityName.length();
+                String stringFormat = "%0" + Integer.toString(7 - charSize) + "d";
+                int count = 1;
+                int trys = 0;
+                while(count >0&amp;&amp;trys&lt; 100){
+                    trys++;
+                    nativeIdentity =identityName+String.format(stringFormat, trys);
+                    QueryOptions queryOptions = new QueryOptions();
+                    queryOptions.addFilter(Filter.like("nativeIdentity", "uid="+nativeIdentity +",cn=SvcAccounts,dc=rc,dc=itau"));
+                    queryOptions.addFilter(Filter.eq("application.name", applicationName));
+                    count =context.countObjects(Link .class, queryOptions);
+                 }
+
+                identityName =nativeIdentity;
+                if(identityName !=null){
+                    acctDN ="uid="+identityName +",cn=SvcAccounts,dc=rc,dc=itau";
+                    return acctDN;
+                }
+                break;
+            default:
+                acctID =identity.getStringAttribute("itaufuncional");
+                if(acctID !=null){
+                    acctDN ="uid="+acctID +",cn=users,dc=rc,dc=itau";
+                    return acctDN;
+                }
+            }
+        }
+        return acctDN;
+    </Source>
+</Rule>

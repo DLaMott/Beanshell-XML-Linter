@@ -1,0 +1,132 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+
+    <groupId>com.beanshellxmllinter</groupId>
+    <artifactId>beanshell-xml-linter</artifactId>
+    <version>1.0.0</version>
+    <packaging>jar</packaging>
+
+    <properties>
+        <maven.compiler.release>17</maven.compiler.release>
+        <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
+        <junit.version>5.10.2</junit.version>
+
+        <!--
+          bsh 2.0b6 (the newest version actually published to Maven Central -
+          verified against search.maven.org) cannot parse ordinary modern Java
+          syntax that's routine in real SailPoint IIQ rules: generic-typed local
+          variable declarations ("List<ManagedAttribute> x = ...") and
+          try-with-resources both fail to parse, which would make the linter
+          produce false positives on a large fraction of real-world rules.
+
+          The actively-maintained beanshell/beanshell fork (2.1.1) fixes
+          single-level generic declarations (confirmed by spiking against our
+          own example fixtures) but is NOT published to Maven Central, and its
+          JitPack build is broken (produces an empty jar - the project's javacc
+          code-generation step doesn't run under JitPack's default `mvn install`,
+          confirmed via JitPack's own build.log). The project DOES publish a
+          genuine, official pre-built jar as a GitHub Release asset
+          (https://github.com/beanshell/beanshell/releases/download/2.1.1/bsh-2.1.1.jar),
+          so that's what we depend on here.
+
+          It's vendored (438 KB) into local-repo/, structured as a real Maven
+          repository (local-repo/org/apache-extras/beanshell/bsh/2.1.1/), and
+          resolved via the <repositories> entry below - NOT fetched at build
+          time and NOT wired in via system scope. Two things were tried and
+          rejected first:
+            1. Download-at-build-time (download-maven-plugin) then
+               install-file then depend on it, all within one `mvn` invocation:
+               doesn't work, because Maven resolves a project's own
+               <dependencies> before any phase-bound plugin executions run, no
+               matter which phase the download/install is bound to.
+            2. System scope + systemPath pointing at a vendored file: resolves
+               fine for compiling/testing, but maven-shade-plugin silently
+               drops system-scope dependencies from the shaded jar entirely
+               (confirmed empirically - the packaged jar had zero bsh/*.class
+               entries and would NoClassDefFoundError at runtime), and Maven
+               itself warns systemPath dependencies are "unresolvable by
+               dependent projects".
+          A local file-based repository resolves both problems: it's a normal
+          dependency as far as Maven/shade are concerned (bundled into the
+          shaded jar like any Central dependency), and it needs no build-time
+          network access at all - not just avoiding JitPack's broken build,
+          but avoiding any external network dependency for this artifact.
+          To bump this version: download the new release's jar from GitHub,
+          replace local-repo/.../bsh-<version>.jar, update bsh.version below
+          and the version numbers in local-repo/.../bsh-<version>.pom.
+
+          Known remaining gap: this version still cannot parse the diamond
+          operator ("new ArrayList<>()"), nested generics ("Map<String,
+          List<String>>"), or try-with-resources. None of these appear in our
+          example fixtures, but real IIQ rules using them would currently
+          produce a bsh-syntax-error false positive - documented, not silently
+          hidden (see GrammarCoverageTest). Revisit if/when upstream publishes
+          a version with fuller coverage.
+        -->
+        <bsh.version>2.1.1</bsh.version>
+    </properties>
+
+    <repositories>
+        <repository>
+            <id>vendored-bsh</id>
+            <url>file://${project.basedir}/local-repo</url>
+        </repository>
+    </repositories>
+
+    <dependencies>
+        <dependency>
+            <groupId>org.apache-extras.beanshell</groupId>
+            <artifactId>bsh</artifactId>
+            <version>${bsh.version}</version>
+        </dependency>
+
+        <dependency>
+            <groupId>org.junit.jupiter</groupId>
+            <artifactId>junit-jupiter</artifactId>
+            <version>${junit.version}</version>
+            <scope>test</scope>
+        </dependency>
+    </dependencies>
+
+    <build>
+        <finalName>beanshell-xml-linter</finalName>
+        <plugins>
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-compiler-plugin</artifactId>
+                <version>3.13.0</version>
+            </plugin>
+
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-surefire-plugin</artifactId>
+                <version>3.2.5</version>
+            </plugin>
+
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-shade-plugin</artifactId>
+                <version>3.5.3</version>
+                <executions>
+                    <execution>
+                        <phase>package</phase>
+                        <goals>
+                            <goal>shade</goal>
+                        </goals>
+                        <configuration>
+                            <createDependencyReducedPom>true</createDependencyReducedPom>
+                            <transformers>
+                                <transformer implementation="org.apache.maven.plugins.shade.resource.ManifestResourceTransformer">
+                                    <mainClass>com.beanshellxmllinter.Main</mainClass>
+                                </transformer>
+                            </transformers>
+                        </configuration>
+                    </execution>
+                </executions>
+            </plugin>
+        </plugins>
+    </build>
+</project>

@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+    <groupId>org.apache-extras.beanshell</groupId>
+    <artifactId>bsh</artifactId>
+    <version>2.1.1</version>
+    <packaging>jar</packaging>
+    <name>BeanShell</name>
+    <description>
+        Minimal stub POM for the official bsh-2.1.1.jar release asset from
+        https://github.com/beanshell/beanshell/releases/tag/2.1.1, vendored into
+        this project's local-repo/ as a proper Maven repository entry (see the
+        bsh.version property comment in the root pom.xml for why).
+    </description>
+</project>

@@ -1,0 +1,58 @@
+# This repo's own CI: builds and tests the linter, then runs it against its
+# own examples/ directory as a smoke test (that directory intentionally
+# contains a couple of known-bad fixtures, so the smoke test asserts the exact
+# expected exit code rather than just "did it fail" - see the last step).
+#
+# For a CONSUMING repo that wants to lint its own SailPoint IIQ XML with this
+# tool in CI, copy the "Build linter" + "Run linter" steps below (Option A),
+# or Option B if you'd rather pull a pre-built image than build from source,
+# and point the path argument at your own rules directory instead of
+# examples/.
+name: Lint BeanShell XML
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  build-test-and-selfcheck:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      # --- Option A: build from source ---
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+          cache: maven
+
+      - name: Run test suite
+        run: mvn -B test
+
+      - name: Build linter
+        run: mvn -B -q package
+
+      - name: Run linter
+        id: run_linter
+        run: java -jar target/beanshell-xml-linter.jar examples/
+        # ^ In a consuming repo, adapt "examples/" to your actual IIQ rule
+        # directory, and stop here - the step failing (non-zero exit) IS the
+        # CI gate you want. Add --fail-on-warning to also fail on style
+        # findings, not just syntax/XML errors.
+        continue-on-error: true
+
+      - name: Verify self-check exit code matches known fixtures
+        run: |
+          code=${{ steps.run_linter.outcome == 'success' && '0' || '1' }}
+          if [ "$code" -ne 1 ]; then
+            echo "examples/ contains known-bad fixtures (a syntax error and a not-well-formed file); expected the linter to exit 1 but it exited $code"
+            exit 1
+          fi
+          echo "OK: linter correctly flagged the known-bad fixtures in examples/"
+
+      # --- Option B: use a pre-built image instead of Option A above ---
+      # - name: Run linter (container image)
+      #   run: |
+      #     docker run --rm -v "${{ github.workspace }}:/workspace" \
+      #       ghcr.io/your-org/beanshell-xml-linter:latest /workspace/examples

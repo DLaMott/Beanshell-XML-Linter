@@ -1,0 +1,21 @@
+<?xml version='1.0' encoding='UTF-8'?>
+<!DOCTYPE Rule PUBLIC "sailpoint.dtd" "sailpoint.dtd">
+<Rule created="1" id="synthetic-syntax-error" language="beanshell" name="Synthetic Syntax Error Fixture" type="FieldValue">
+    <Description>
+        Not a real IIQ export - a small synthetic fixture deliberately containing
+        an unambiguous BeanShell syntax error, used to prove the syntax checker
+        and its line-number mapping work end-to-end. The real example files in
+        this directory turned out not to contain any construct the real bsh
+        2.1.1 parser actually rejects (see EndToEndLintTest for why).
+    </Description>
+    <Signature returnType="String"/>
+    <Source>
+    import sailpoint.object.*;
+
+    String x = "value";
+    if (x == ) {
+        return x;
+    }
+    return null;
+    </Source>
+</Rule>

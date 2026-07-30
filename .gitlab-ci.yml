@@ -1,0 +1,37 @@
+# This repo's own GitLab CI: builds+tests the linter, then a self-check
+# smoke test against examples/ (see the comment on that job below).
+#
+# For a CONSUMING repo that wants to lint its own SailPoint IIQ XML with this
+# tool, the "lint" job here is the one to copy: it uses `image:` to run a
+# pre-built linter image directly, which is the idiomatic GitLab fit (no
+# build-from-source step needed). Point the script's path argument at your
+# own rules directory instead of examples/.
+#
+# Gotcha: this Dockerfile sets an ENTRYPOINT (`java -jar ...`), and GitLab's
+# `script:` normally runs through the image's entrypoint too - if you keep the
+# default entrypoint you can just pass the path as the whole script line (as
+# below); if you ever need to run other shell commands in the same job,
+# override with `entrypoint: [""]` and call `java -jar /opt/beanshell-xml-linter.jar ...`
+# explicitly instead.
+
+stages:
+  - test
+  - lint
+
+test:
+  stage: test
+  image: maven:3.9-eclipse-temurin-17
+  script:
+    - mvn -B test
+
+lint:
+  stage: lint
+  image:
+    name: beanshell-xml-linter:latest # build/push this from the repo's Dockerfile
+    entrypoint: [""]
+  script:
+    - java -jar /opt/beanshell-xml-linter.jar examples/
+  # ^ Adapt "examples/" to your repo's actual IIQ rule directory. This job
+  # intentionally fails on this repo's own examples/ (it contains known-bad
+  # fixtures) - that's the expected/desired CI gate behavior for a consuming
+  # repo. Add --fail-on-warning to also fail on style findings.

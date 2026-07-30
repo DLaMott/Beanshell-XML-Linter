@@ -1,0 +1,96 @@
+package com.beanshellxmllinter;
+
+import com.beanshellxmllinter.model.Finding;
+import com.beanshellxmllinter.model.Severity;
+import org.junit.jupiter.api.Test;
+
+import java.nio.file.Path;
+import java.util.List;
+import java.util.Set;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+class EndToEndLintTest {
+
+    private static final Path EXAMPLES_DIR = Path.of("src/test/resources/examples");
+
+    private final LintRunner runner = new LintRunner();
+
+    @Test
+    void catchesRealSyntaxErrorAtCorrectFileLine() {
+        // "example copy 2.xml" contains a real-world typo ("@and" instead of
+        // "&&") that looks like an obvious bug, but the real bsh 2.1.1 grammar
+        // actually accepts "@and" as an (unintended) annotation and parses the
+        // statement successfully - confirmed empirically, see
+        // wellFormedValidSamplesProduceNoErrors below, which includes this file.
+        // That's a semantic bug, not a syntax error, and out of scope for a
+        // syntax-only checker by design. This fixture is a small synthetic file
+        // (not a real IIQ export) with an unambiguous syntax error instead, to
+        // still prove the checker and its line-mapping work end-to-end.
+        LintRunner.LintResult result = runner.run(
+                List.of(EXAMPLES_DIR.resolve("synthetic-syntax-error.xml")), Set.of());
+
+        List<Finding> syntaxErrors = result.findings().stream()
+                .filter(f -> f.severity() == Severity.ERROR)
+                .filter(f -> f.ruleId().startsWith("bsh-"))
+                .toList();
+
+        assertEquals(1, syntaxErrors.size(), "expected exactly one syntax error, got: " + syntaxErrors);
+        assertEquals(16, syntaxErrors.get(0).line());
+    }
+
+    @Test
+    void wellFormedValidSamplesProduceNoErrors() {
+        // Includes "example copy 2.xml" - see catchesRealSyntaxErrorAtCorrectFileLine
+        // for why its "@and" typo doesn't actually produce a syntax error.
+        for (String name : List.of(
+                "example.xml", "example copy.xml", "example copy 2.xml",
+                "example copy 4.xml", "example copy 5.xml")) {
+            LintRunner.LintResult result = runner.run(List.of(EXAMPLES_DIR.resolve(name)), Set.of());
+            List<Finding> errors = result.findings().stream()
+                    .filter(f -> f.severity() == Severity.ERROR)
+                    .toList();
+            assertTrue(errors.isEmpty(), name + " produced unexpected errors: " + errors);
+        }
+    }
+
+    @Test
+    void notWellFormedFileProducesExactlyOneError() {
+        LintRunner.LintResult result = runner.run(
+                List.of(EXAMPLES_DIR.resolve("example copy 3.xml")), Set.of());
+
+        assertEquals(1, result.findings().size());
+        Finding finding = result.findings().get(0);
+        assertEquals("xml-not-well-formed", finding.ruleId());
+        assertEquals(Severity.ERROR, finding.severity());
+    }
+
+    @Test
+    void emptyCatchAndBroadCatchRulesFireOnRealBuggyFile() {
+        LintRunner.LintResult result = runner.run(
+                List.of(EXAMPLES_DIR.resolve("example copy 2.xml")), Set.of());
+
+        assertTrue(result.findings().stream().anyMatch(f -> f.ruleId().equals("empty-catch-block")),
+                "expected empty-catch-block finding, got: " + result.findings());
+        assertTrue(result.findings().stream().anyMatch(f -> f.ruleId().equals("broad-catch")),
+                "expected broad-catch finding, got: " + result.findings());
+    }
+
+    @Test
+    void disablingRuleRemovesItsFindings() {
+        LintRunner.LintResult withRule = runner.run(
+                List.of(EXAMPLES_DIR.resolve("example copy 2.xml")), Set.of());
+        assertTrue(withRule.findings().stream().anyMatch(f -> f.ruleId().equals("empty-catch-block")));
+
+        LintRunner.LintResult withoutRule = runner.run(
+                List.of(EXAMPLES_DIR.resolve("example copy 2.xml")), Set.of("empty-catch-block"));
+        assertTrue(withoutRule.findings().stream().noneMatch(f -> f.ruleId().equals("empty-catch-block")));
+    }
+
+    @Test
+    void scanningWholeExamplesDirectoryFindsAllFixtureFiles() {
+        LintRunner.LintResult result = runner.run(List.of(EXAMPLES_DIR), Set.of());
+        assertEquals(7, result.filesScanned().size());
+    }
+}
