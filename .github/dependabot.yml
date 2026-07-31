@@ -1,0 +1,19 @@
+version: 2
+updates:
+  # Keeps the GitHub Actions used by lint.yml/release.yml current - e.g. this would have
+  # opened a PR ahead of GitHub forcing actions/checkout@v4 and actions/setup-java@v4 onto
+  # a newer Node runtime after Node 20 was deprecated on Actions runners.
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+
+  # Covers junit-jupiter and the Maven plugins in pom.xml. The vendored bsh dependency
+  # (local-repo/, see the bsh.version comment in pom.xml) resolves from a local file://
+  # repository, not a real registry, so Dependabot has no upstream version to compare it
+  # against and won't propose updates for it - that one has to be bumped manually, per the
+  # instructions in that same comment.
+  - package-ecosystem: "maven"
+    directory: "/"
+    schedule:
+      interval: "weekly"
