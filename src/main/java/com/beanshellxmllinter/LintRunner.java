@@ -12,6 +12,8 @@ import com.beanshellxmllinter.rules.RuleRegistry;
 import com.beanshellxmllinter.syntax.BeanshellSyntaxChecker;
 import com.beanshellxmllinter.tokenize.CommentAndStringMasker;
 import com.beanshellxmllinter.tokenize.CommentAndStringMasker.MaskResult;
+import com.beanshellxmllinter.tokenize.SuppressionDirectives;
+import com.beanshellxmllinter.tokenize.SuppressionDirectives.Suppressions;
 
 import java.nio.file.Path;
 import java.util.ArrayList;
@@ -59,10 +61,18 @@ public final class LintRunner {
                     findings.add(new Finding(filePath, 0, Severity.WARNING, "xml-nested-source", warning));
                 }
                 for (SourceBlock block : blocks.blocks()) {
-                    findings.addAll(syntaxChecker.check(block));
                     MaskResult masked = CommentAndStringMasker.mask(block.content());
+                    Suppressions suppressions = SuppressionDirectives.scan(block, masked);
+
+                    List<Finding> blockFindings = new ArrayList<>(syntaxChecker.check(block));
                     for (LintRule rule : activeRules) {
-                        findings.addAll(rule.check(block, masked));
+                        blockFindings.addAll(rule.check(block, masked));
+                    }
+                    for (Finding finding : blockFindings) {
+                        int localLine = finding.line() - block.startLine() + 1;
+                        if (!suppressions.suppresses(localLine, finding.ruleId())) {
+                            findings.add(finding);
+                        }
                     }
                 }
             }

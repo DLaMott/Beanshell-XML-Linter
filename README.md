@@ -53,6 +53,19 @@ examples/known-bad-not-well-formed.xml:1: [ERROR] [xml-not-well-formed] Content 
 
 Exit code is non-zero if any `ERROR`-severity finding exists (syntax errors, XML parse failures), or if any `WARNING` exists and `--fail-on-warning` was passed. A `--changed-since` ref that git can't resolve (or a missing `git` binary) also exits non-zero (2), same as any other usage error.
 
+### Suppressing a single finding
+
+`--disable <ruleId>` turns a rule off for the whole run. For a one-off case where a rule's flagging something intentional - a documented false positive, a test fixture that legitimately needs a fake-looking secret - add a suppression comment in the BeanShell source instead, the same way `// eslint-disable-line` works:
+
+```java
+// lint-disable-next-line hardcoded-secret
+String password = "intentionally-fake-for-this-test";
+
+String password2 = "also-fake"; // lint-disable-line hardcoded-secret
+```
+
+`lint-disable-next-line <ruleId>` suppresses findings on the line after the comment; `lint-disable-line <ruleId>` suppresses findings on the comment's own line. Both accept a comma-separated list of rule ids. Only single-line comments count as directives - a directive inside a comment that spans multiple lines is ignored, since "next line" wouldn't be well-defined.
+
 Or via Docker (built locally - no image is published to a registry; see the CI section below for why):
 
 ```sh
