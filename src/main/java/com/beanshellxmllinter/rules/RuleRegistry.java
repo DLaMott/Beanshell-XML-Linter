@@ -22,7 +22,6 @@ public final class RuleRegistry {
             new XxeRiskRule(),
             new SensitiveDataLoggingRule(),
             new WildcardImportRule(),
-            new UnusedImportRule(),
             new SqlInjectionRiskRule(),
             new LdapInjectionRiskRule(),
             new PathTraversalRiskRule(),
