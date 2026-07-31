@@ -6,17 +6,26 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
 
+/** Parses raw CLI arguments (from {@link com.beanshellxmllinter.Main}) into a {@link CliArgs}. */
 public final class ArgParser {
 
     private ArgParser() {
     }
 
+    /** Thrown for any usage error: an unknown flag, a flag missing its required value, or no paths given. */
     public static class ArgParseException extends RuntimeException {
+        /** @param message shown on stderr above the usage text */
         public ArgParseException(String message) {
             super(message);
         }
     }
 
+    /**
+     * @param args raw CLI arguments, as passed to {@code main}
+     * @return the parsed arguments
+     * @throws ArgParseException on an unknown flag, a flag missing its required value, or
+     *                           no path arguments given (unless {@code --help}/{@code -h} was passed)
+     */
     public static CliArgs parse(String[] args) {
         List<Path> targets = new ArrayList<>();
         Set<String> disabled = new LinkedHashSet<>();
@@ -67,6 +76,7 @@ public final class ArgParser {
         return new CliArgs(targets, failOnWarning, disabled, help, changedSinceRef);
     }
 
+    /** @return the multi-line help text printed for {@code --help}/{@code -h} and on a usage error. */
     public static String usage() {
         return """
                 Usage: beanshell-xml-linter [options] <path> [path...]

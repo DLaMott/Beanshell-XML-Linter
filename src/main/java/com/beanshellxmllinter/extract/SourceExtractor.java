@@ -45,6 +45,13 @@ public final class SourceExtractor {
     private static final String LANGUAGE_ATTRIBUTE = "language";
     private static final String DEFAULT_LANGUAGE = "beanshell";
 
+    /**
+     * @param file XML file to parse
+     * @return {@link ExtractionResult.Blocks} on well-formed XML (possibly with zero blocks,
+     *         e.g. a non-BeanShell {@code language}), or {@link ExtractionResult.NotWellFormed}
+     *         if the file isn't well-formed XML at all. Never throws for a bad input file - parse
+     *         failures are reported through the result, not an exception.
+     */
     public ExtractionResult extract(Path file) {
         try (InputStream in = java.nio.file.Files.newInputStream(file)) {
             SAXParserFactory factory = SAXParserFactory.newInstance();

@@ -34,8 +34,15 @@ public final class SuppressionDirectives {
     private static final Pattern NEXT_LINE = Pattern.compile("lint-disable-next-line\\s+([\\w,-]+)");
     private static final Pattern SAME_LINE = Pattern.compile("lint-disable-line\\s+([\\w,-]+)");
 
+    /** @param ruleIdsByLocalLine rule ids suppressed per block-local (not file) line number */
     public record Suppressions(Map<Integer, Set<String>> ruleIdsByLocalLine) {
 
+        /**
+         * @param localLine block-local (not file) line number, as computed by
+         *                  {@code finding.line() - block.startLine() + 1}
+         * @param ruleId    id of the rule that produced the finding being checked
+         * @return true if a directive on {@code localLine} names {@code ruleId}
+         */
         public boolean suppresses(int localLine, String ruleId) {
             Set<String> ruleIds = ruleIdsByLocalLine.get(localLine);
             return ruleIds != null && ruleIds.contains(ruleId);
@@ -45,6 +52,11 @@ public final class SuppressionDirectives {
     private SuppressionDirectives() {
     }
 
+    /**
+     * @param block  the block whose comments to scan
+     * @param masked {@code block}'s mask result, for its {@link CommentSpan} list
+     * @return every suppression directive found, keyed by the block-local line each one targets
+     */
     public static Suppressions scan(SourceBlock block, MaskResult masked) {
         Map<Integer, Set<String>> byLine = new HashMap<>();
         String content = block.content();

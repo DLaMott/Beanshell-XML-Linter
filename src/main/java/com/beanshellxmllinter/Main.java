@@ -5,8 +5,15 @@ import com.beanshellxmllinter.cli.CliArgs;
 import com.beanshellxmllinter.discovery.ChangedFileDiscovery;
 import com.beanshellxmllinter.report.ConsoleReporter;
 
+/** CLI entry point: wires {@link ArgParser}, {@link LintRunner}, and {@link ConsoleReporter} together. */
 public final class Main {
 
+    /**
+     * @param args CLI arguments; see {@link ArgParser#usage()} for the supported flags.
+     *             On exit: 0 if linting found no failing findings, 1 if it did, 2 on a
+     *             usage error, an unresolvable {@code --changed-since} ref, or a missing
+     *             {@code git} binary.
+     */
     public static void main(String[] args) {
         CliArgs cliArgs;
         try {

@@ -24,6 +24,12 @@ public final class BeanshellSyntaxChecker {
     // "Lexical error at line X, column Y.  Encountered: ..."
     private static final Pattern LEXICAL_ERROR_LINE = Pattern.compile("line (\\d+)");
 
+    /**
+     * @param block block to parse
+     * @return a single-element list with an ERROR-severity finding
+     *         ({@code bsh-syntax-error}, {@code bsh-lexical-error}, or {@code bsh-internal-error})
+     *         if the block failed to parse; empty if it parsed cleanly
+     */
     public List<Finding> check(SourceBlock block) {
         try {
             Parser parser = new Parser(new StringReader(block.content()));

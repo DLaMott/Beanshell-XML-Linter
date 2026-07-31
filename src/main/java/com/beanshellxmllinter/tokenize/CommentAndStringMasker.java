@@ -14,15 +14,30 @@ import java.util.List;
  */
 public final class CommentAndStringMasker {
 
+    /**
+     * @param startOffset character offset of the comment's opening {@code //} or {@code /*}
+     * @param endOffset   character offset just past the comment's end (end of line, or past {@code *}{@code /})
+     * @param startLine   1-based line the comment starts on
+     */
     public record CommentSpan(int startOffset, int endOffset, int startLine) {
     }
 
+    /**
+     * @param masked       {@code source} with comment/string-literal contents blanked to spaces,
+     *                     same length and newline positions as {@code source}
+     * @param commentSpans every comment's location, in source order - used by rules (and
+     *                     {@link SuppressionDirectives}) that need the real, unmasked comment text
+     */
     public record MaskResult(String masked, List<CommentSpan> commentSpans) {
     }
 
     private CommentAndStringMasker() {
     }
 
+    /**
+     * @param source a {@link com.beanshellxmllinter.extract.SourceBlock}'s raw BeanShell content
+     * @return the masked text and comment locations; see {@link MaskResult}
+     */
     public static MaskResult mask(String source) {
         char[] chars = source.toCharArray();
         char[] out = new char[chars.length];

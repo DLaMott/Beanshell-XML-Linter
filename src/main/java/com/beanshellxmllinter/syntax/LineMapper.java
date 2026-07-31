@@ -15,6 +15,13 @@ public final class LineMapper {
     private LineMapper() {
     }
 
+    /**
+     * @param sourceStartLine {@link com.beanshellxmllinter.extract.SourceBlock#startLine()} - the
+     *                        file line of the block's {@code <Source>} open tag
+     * @param bshLine         1-based line within the block's content, or &lt;1 if unknown
+     * @return the corresponding 1-based line in the original XML file; falls back to
+     *         {@code sourceStartLine} when {@code bshLine} is unknown
+     */
     public static int mapLine(int sourceStartLine, int bshLine) {
         if (bshLine < 1) {
             return sourceStartLine;

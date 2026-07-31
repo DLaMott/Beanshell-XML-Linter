@@ -24,20 +24,38 @@ import java.util.Set;
 /** Wires extraction, syntax checking, and lint rules together. Testable independently of the CLI/System.exit. */
 public final class LintRunner {
 
+    /**
+     * @param findings     every finding across all scanned files, in discovery order (unsorted -
+     *                     {@link com.beanshellxmllinter.report.ConsoleReporter} sorts for display)
+     * @param filesScanned every file path that was scanned, regardless of whether it produced findings
+     */
     public record LintResult(List<Finding> findings, Set<String> filesScanned) {
     }
 
     private final SourceExtractor extractor = new SourceExtractor();
     private final BeanshellSyntaxChecker syntaxChecker = new BeanshellSyntaxChecker();
 
+    /**
+     * Lints every {@code *.xml} file under {@code targets}. Equivalent to
+     * {@code run(targets, disabledRuleIds, null)}.
+     *
+     * @param targets         file/directory paths to lint, searched recursively
+     * @param disabledRuleIds rule ids to skip, as passed to {@code --disable}
+     * @return findings from syntax checking and active lint rules, minus anything silenced by
+     *         a {@code lint-disable-line}/{@code lint-disable-next-line} comment
+     */
     public LintResult run(List<Path> targets, Set<String> disabledRuleIds) {
         return run(targets, disabledRuleIds, null);
     }
 
     /**
+     * @param targets         file/directory paths to lint, searched recursively
+     * @param disabledRuleIds rule ids to skip, as passed to {@code --disable}
      * @param changedSinceRef if non-null, lints only *.xml files that differ from this git ref
      *                        (scoped to {@code targets}) instead of every *.xml file under
      *                        {@code targets} - see {@link ChangedFileDiscovery}.
+     * @return findings from syntax checking and active lint rules, minus anything silenced by
+     *         a {@code lint-disable-line}/{@code lint-disable-next-line} comment
      */
     public LintResult run(List<Path> targets, Set<String> disabledRuleIds, String changedSinceRef) {
         List<Path> files = changedSinceRef == null

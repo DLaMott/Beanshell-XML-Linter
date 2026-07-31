@@ -15,7 +15,9 @@ public final class ChangedFileDiscovery {
     private ChangedFileDiscovery() {
     }
 
+    /** Thrown when the {@code git diff} subprocess fails, or {@code git} isn't installed/on {@code PATH}. */
     public static final class GitDiffException extends RuntimeException {
+        /** @param message shown on stderr; the process then exits with code 2 */
         public GitDiffException(String message) {
             super(message);
         }
@@ -27,12 +29,21 @@ public final class ChangedFileDiscovery {
      * sorted and deduplicated like {@link FileDiscovery#discover}. Inherits the JVM's working
      * directory as git's, so this must be run from within (or with targets scoped to) a git
      * working tree - the normal case for a CI job, whose checkout directory is the repo root.
+     *
+     * @param ref     git ref to diff against (branch, tag, commit)
+     * @param targets file/directory paths to scope the diff to
+     * @return matching changed {@code *.xml} paths, sorted and deduplicated
+     * @throws GitDiffException if the subprocess fails, {@code git} can't be found, or the
+     *                          calling thread is interrupted while waiting on it
      */
     public static List<Path> discoverChanged(String ref, List<Path> targets) {
         return discoverChanged(ref, targets, null);
     }
 
-    /** repoRoot pins the git subprocess's working directory and how returned paths resolve; exists for tests. */
+    /**
+     * @param repoRoot pins the git subprocess's working directory and how returned paths resolve;
+     *                 exists for tests - production callers always pass null (uses the JVM's cwd)
+     */
     static List<Path> discoverChanged(String ref, List<Path> targets, Path repoRoot) {
         List<String> command = new ArrayList<>(List.of("git", "diff", "--name-only", "--diff-filter=d", ref, "--"));
         for (Path target : targets) {
