@@ -19,10 +19,10 @@ class EndToEndLintTest {
 
     @Test
     void catchesRealSyntaxErrorAtCorrectFileLine() {
-        // "example copy 2.xml" contains a real-world typo ("@and" instead of
-        // "&&") that looks like an obvious bug, but the real bsh 2.1.1 grammar
-        // actually accepts "@and" as an (unintended) annotation and parses the
-        // statement successfully - confirmed empirically, see
+        // "all apps info buggy catches.xml" contains a real-world typo ("@and"
+        // instead of "&&") that looks like an obvious bug, but the real bsh
+        // 2.1.1 grammar actually accepts "@and" as an (unintended) annotation
+        // and parses the statement successfully - confirmed empirically, see
         // wellFormedValidSamplesProduceNoErrors below, which includes this file.
         // That's a semantic bug, not a syntax error, and out of scope for a
         // syntax-only checker by design. This fixture is a small synthetic file
@@ -42,11 +42,12 @@ class EndToEndLintTest {
 
     @Test
     void wellFormedValidSamplesProduceNoErrors() {
-        // Includes "example copy 2.xml" - see catchesRealSyntaxErrorAtCorrectFileLine
-        // for why its "@and" typo doesn't actually produce a syntax error.
+        // Includes "all apps info buggy catches.xml" - see
+        // catchesRealSyntaxErrorAtCorrectFileLine for why its "@and" typo
+        // doesn't actually produce a syntax error.
         for (String name : List.of(
-                "example.xml", "example copy.xml", "example copy 2.xml",
-                "example copy 4.xml", "example copy 5.xml")) {
+                "example.xml", "ldap-edli-entitlements.xml", "all apps info buggy catches.xml",
+                "roles-created-through-api.xml", "single-group-aggregation.xml")) {
             LintRunner.LintResult result = runner.run(List.of(EXAMPLES_DIR.resolve(name)), Set.of());
             List<Finding> errors = result.findings().stream()
                     .filter(f -> f.severity() == Severity.ERROR)
@@ -58,7 +59,7 @@ class EndToEndLintTest {
     @Test
     void notWellFormedFileProducesExactlyOneError() {
         LintRunner.LintResult result = runner.run(
-                List.of(EXAMPLES_DIR.resolve("example copy 3.xml")), Set.of());
+                List.of(EXAMPLES_DIR.resolve("not-well-formed-approval-rule.xml")), Set.of());
 
         assertEquals(1, result.findings().size());
         Finding finding = result.findings().get(0);
@@ -69,7 +70,7 @@ class EndToEndLintTest {
     @Test
     void emptyCatchAndBroadCatchRulesFireOnRealBuggyFile() {
         LintRunner.LintResult result = runner.run(
-                List.of(EXAMPLES_DIR.resolve("example copy 2.xml")), Set.of());
+                List.of(EXAMPLES_DIR.resolve("all apps info buggy catches.xml")), Set.of());
 
         assertTrue(result.findings().stream().anyMatch(f -> f.ruleId().equals("empty-catch-block")),
                 "expected empty-catch-block finding, got: " + result.findings());
@@ -80,11 +81,11 @@ class EndToEndLintTest {
     @Test
     void disablingRuleRemovesItsFindings() {
         LintRunner.LintResult withRule = runner.run(
-                List.of(EXAMPLES_DIR.resolve("example copy 2.xml")), Set.of());
+                List.of(EXAMPLES_DIR.resolve("all apps info buggy catches.xml")), Set.of());
         assertTrue(withRule.findings().stream().anyMatch(f -> f.ruleId().equals("empty-catch-block")));
 
         LintRunner.LintResult withoutRule = runner.run(
-                List.of(EXAMPLES_DIR.resolve("example copy 2.xml")), Set.of("empty-catch-block"));
+                List.of(EXAMPLES_DIR.resolve("all apps info buggy catches.xml")), Set.of("empty-catch-block"));
         assertTrue(withoutRule.findings().stream().noneMatch(f -> f.ruleId().equals("empty-catch-block")));
     }
 

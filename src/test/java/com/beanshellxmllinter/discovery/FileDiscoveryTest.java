@@ -21,7 +21,7 @@ class FileDiscoveryTest {
     @Test
     void findsFilenameWithSpaces() {
         List<Path> found = FileDiscovery.discover(List.of(EXAMPLES_DIR));
-        assertTrue(found.stream().anyMatch(p -> p.getFileName().toString().equals("example copy 2.xml")));
+        assertTrue(found.stream().anyMatch(p -> p.getFileName().toString().equals("all apps info buggy catches.xml")));
     }
 
     @Test

@@ -38,7 +38,7 @@ class SourceExtractorTest {
 
     @Test
     void cdataSourceDecodesToRawOperators() {
-        ExtractionResult result = extractor.extract(EXAMPLES_DIR.resolve("example copy 5.xml"));
+        ExtractionResult result = extractor.extract(EXAMPLES_DIR.resolve("single-group-aggregation.xml"));
         ExtractionResult.Blocks blocks = assertInstanceOf(ExtractionResult.Blocks.class, result);
         assertEquals(1, blocks.blocks().size());
         String content = blocks.blocks().get(0).content();
@@ -47,7 +47,7 @@ class SourceExtractorTest {
 
     @Test
     void notWellFormedFileReportsErrorInsteadOfThrowing() {
-        ExtractionResult result = extractor.extract(EXAMPLES_DIR.resolve("example copy 3.xml"));
+        ExtractionResult result = extractor.extract(EXAMPLES_DIR.resolve("not-well-formed-approval-rule.xml"));
         assertInstanceOf(ExtractionResult.NotWellFormed.class, result);
     }
 
@@ -57,7 +57,8 @@ class SourceExtractorTest {
         // All well-formed samples reference a DOCTYPE for "sailpoint.dtd" that
         // doesn't exist locally or over the network. If DTD-fetch neutralization
         // isn't working, this call would hang or throw a network-related error.
-        for (String name : List.of("example.xml", "example copy.xml", "example copy 4.xml", "example copy 5.xml")) {
+        for (String name : List.of(
+                "example.xml", "ldap-edli-entitlements.xml", "roles-created-through-api.xml", "single-group-aggregation.xml")) {
             ExtractionResult result = extractor.extract(EXAMPLES_DIR.resolve(name));
             assertInstanceOf(ExtractionResult.Blocks.class, result, "failed on " + name);
         }
@@ -65,8 +66,8 @@ class SourceExtractorTest {
 
     @Test
     void reportsStartLineOfSourceOpenTag() {
-        // "example copy 2.xml" has <Source> on file line 4.
-        ExtractionResult result = extractor.extract(EXAMPLES_DIR.resolve("example copy 2.xml"));
+        // "all apps info buggy catches.xml" has <Source> on file line 4.
+        ExtractionResult result = extractor.extract(EXAMPLES_DIR.resolve("all apps info buggy catches.xml"));
         ExtractionResult.Blocks blocks = assertInstanceOf(ExtractionResult.Blocks.class, result);
         assertEquals(4, blocks.blocks().get(0).startLine());
     }
