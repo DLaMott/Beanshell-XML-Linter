@@ -91,6 +91,17 @@ class EndToEndLintTest {
     @Test
     void scanningWholeExamplesDirectoryFindsAllFixtureFiles() {
         LintRunner.LintResult result = runner.run(List.of(EXAMPLES_DIR), Set.of());
-        assertEquals(7, result.filesScanned().size());
+        assertEquals(8, result.filesScanned().size());
+    }
+
+    @Test
+    void nonBeanshellRuleLanguageProducesNoFindings() {
+        // "non-beanshell-language.xml" has language="powershell" on the root Rule
+        // and Source content that isn't valid BeanShell/Java syntax at all. If the
+        // language attribute were ignored, this would surface as a bsh-syntax-error.
+        LintRunner.LintResult result = runner.run(
+                List.of(EXAMPLES_DIR.resolve("non-beanshell-language.xml")), Set.of());
+
+        assertTrue(result.findings().isEmpty(), "expected no findings, got: " + result.findings());
     }
 }

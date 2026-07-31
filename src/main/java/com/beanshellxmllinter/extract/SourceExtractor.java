@@ -28,10 +28,22 @@ import java.util.List;
  * for free, and SAX's characters() callback delivers both CDATA and entity-escaped
  * text through the same decoded path, so both styles seen in real IIQ exports are
  * handled uniformly with no special-casing.
+ *
+ * IIQ Rule objects carry a {@code language} attribute (e.g. {@code language="beanshell"},
+ * {@code language="powershell"}) on the root element that selects which script engine
+ * actually runs the {@code <Source>} content - BeanShell is only the default when the
+ * attribute is absent. Only the root element's language matters here: Workflow/Form/
+ * TaskDefinition exports that also embed {@code <Source>} don't support alternate
+ * languages, and always run as BeanShell regardless of root element name. Blocks under
+ * a non-BeanShell root are skipped entirely so the real BeanShell parser and the
+ * BeanShell-specific lint rules don't run against, say, PowerShell source and produce
+ * bogus {@code bsh-syntax-error} findings.
  */
 public final class SourceExtractor {
 
     private static final String SOURCE_ELEMENT = "Source";
+    private static final String LANGUAGE_ATTRIBUTE = "language";
+    private static final String DEFAULT_LANGUAGE = "beanshell";
 
     public ExtractionResult extract(Path file) {
         try (InputStream in = java.nio.file.Files.newInputStream(file)) {
@@ -77,6 +89,8 @@ public final class SourceExtractor {
         // defensively (warned about, inner content dropped) rather than assumed
         // impossible.
         private int openSourceDepth;
+        private boolean rootElementSeen;
+        private boolean rootIsBeanshell = true;
 
         Handler(String filePath) {
             this.filePath = filePath;
@@ -89,6 +103,12 @@ public final class SourceExtractor {
 
         @Override
         public void startElement(String uri, String localName, String qName, Attributes attributes) {
+            if (!rootElementSeen) {
+                rootElementSeen = true;
+                String language = attributes.getValue(LANGUAGE_ATTRIBUTE);
+                rootIsBeanshell = language == null || language.isBlank() || DEFAULT_LANGUAGE.equalsIgnoreCase(language.trim());
+            }
+
             String name = localName == null || localName.isEmpty() ? qName : localName;
             if (SOURCE_ELEMENT.equals(name)) {
                 openSourceDepth++;
@@ -119,7 +139,9 @@ public final class SourceExtractor {
             String name = localName == null || localName.isEmpty() ? qName : localName;
             if (SOURCE_ELEMENT.equals(name)) {
                 if (openSourceDepth == 1) {
-                    blocks.add(new SourceBlock(filePath, currentStartLine, currentContent.toString()));
+                    if (rootIsBeanshell) {
+                        blocks.add(new SourceBlock(filePath, currentStartLine, currentContent.toString()));
+                    }
                     currentContent = null;
                     currentStartLine = -1;
                 }

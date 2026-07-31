@@ -12,6 +12,8 @@ All rules - style and security alike - are regex-over-masked-text pattern matche
 
 Known limitation: the vendored BeanShell parser (2.1.1, the newest version with an official pre-built release - see the `bsh.version` property comment in `pom.xml` for the full story) cannot parse the diamond operator (`new ArrayList<>()`), nested generics (`Map<String, List<String>>`), or try-with-resources. Real IIQ rules using those constructs will currently produce a `bsh-syntax-error` false positive. This is a real gap in the wider BeanShell ecosystem, not something this project papered over - see `GrammarCoverageTest` for exactly what's covered.
 
+IIQ `Rule` objects support a `language` attribute (`<Rule language="beanshell">`) that selects which script engine actually runs the `<Source>` content - BeanShell is only the default when the attribute is absent. This linter only checks the BeanShell case: it reads the `language` attribute off the file's root element, and if it's set to anything other than `beanshell` (case-insensitive), every `<Source>` block in that file is skipped entirely - no syntax check, no style/security rules - rather than run BeanShell-specific checks against, say, PowerShell source and produce bogus findings.
+
 ## Usage
 
 Get a jar - either build it, or grab one already built from [Releases](https://github.com/DLaMott/Beanshell-XML-Linter/releases):

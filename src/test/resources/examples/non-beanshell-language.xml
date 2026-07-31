@@ -1,0 +1,21 @@
+<?xml version='1.0' encoding='UTF-8'?>
+<!DOCTYPE Rule PUBLIC "sailpoint.dtd" "sailpoint.dtd">
+<Rule created="1" id="non-beanshell-language" language="powershell" name="Non-BeanShell Language Fixture" type="FieldValue">
+    <Description>
+        Not a real IIQ export - a small synthetic fixture with language="powershell"
+        on the root Rule element, used to prove that Source content under a
+        non-BeanShell rule language is not run through the BeanShell parser or
+        BeanShell-specific lint rules. The Source content below is deliberately
+        not valid BeanShell/Java syntax (PowerShell-style variables and cmdlets)
+        so a regression that starts treating it as BeanShell again would show up
+        as a bsh-syntax-error finding.
+    </Description>
+    <Signature returnType="String"/>
+    <Source>
+    $identity = Get-IdentityAttribute -Name "email"
+    if ($identity -eq $null) {
+        return $null
+    }
+    return $identity
+    </Source>
+</Rule>

@@ -15,7 +15,7 @@ class FileDiscoveryTest {
     @Test
     void recursivelyFindsAllXmlFilesInDirectory() {
         List<Path> found = FileDiscovery.discover(List.of(EXAMPLES_DIR));
-        assertEquals(7, found.size());
+        assertEquals(8, found.size());
     }
 
     @Test

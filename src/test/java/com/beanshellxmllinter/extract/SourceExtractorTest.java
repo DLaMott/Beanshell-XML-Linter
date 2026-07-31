@@ -70,4 +70,11 @@ class SourceExtractorTest {
         ExtractionResult.Blocks blocks = assertInstanceOf(ExtractionResult.Blocks.class, result);
         assertEquals(4, blocks.blocks().get(0).startLine());
     }
+
+    @Test
+    void skipsSourceBlockWhenRootRuleLanguageIsNotBeanshell() {
+        ExtractionResult result = extractor.extract(EXAMPLES_DIR.resolve("non-beanshell-language.xml"));
+        ExtractionResult.Blocks blocks = assertInstanceOf(ExtractionResult.Blocks.class, result);
+        assertTrue(blocks.blocks().isEmpty(), "expected no blocks extracted, got: " + blocks.blocks());
+    }
 }
