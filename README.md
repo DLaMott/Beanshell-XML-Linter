@@ -1,5 +1,9 @@
 # Beanshell-XML-Linter
 
+[![Lint](https://github.com/DLaMott/Beanshell-XML-Linter/actions/workflows/lint.yml/badge.svg)](https://github.com/DLaMott/Beanshell-XML-Linter/actions/workflows/lint.yml)
+[![Release](https://img.shields.io/github/v/release/DLaMott/Beanshell-XML-Linter)](https://github.com/DLaMott/Beanshell-XML-Linter/releases/latest)
+[![License: GPL v3](https://img.shields.io/github/license/DLaMott/Beanshell-XML-Linter)](LICENSE)
+
 Sailpoint IIQ devs need a good way to lint BeanShell embedded in XML config files (Rules, Workflow steps, Forms, and anything else that carries a `<Source>` block). There wasn't one, so this is one approach: a CLI that extracts embedded BeanShell from IIQ XML and checks it with the real BeanShell parser, meant to run both locally and as a CI gate.
 
 ## What it checks
